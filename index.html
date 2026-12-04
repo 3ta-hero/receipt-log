@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ReceiptLog - AI家計簿</title>
+
+  <!-- PWA Meta -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ReceiptLog" />
+
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --accent-soft: rgba(234, 88, 12, 0.10);
+      --danger: #e11d48;
+      --success: #059669;
+      --radius: 14px;
+      --nav-height: 68px;
+      --sidebar-width: 240px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      min-height: 100dvh;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100dvh;
+    }
+
+    .sidebar {
+      display: none;
+    }
+
+    .main-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px);
+      width: 100%;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .content {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Mobile Bottom Nav */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+      height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 8px 4px;
+      transition: color 0.15s;
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+
+    /* Desktop Sidebar */
+    @media (min-width: 768px) {
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        width: var(--sidebar-width);
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        padding: 24px 16px;
+        position: sticky;
+        top: 0;
+        height: 100dvh;
+        flex-shrink: 0;
+      }
+
+      .sidebar .brand {
+        padding: 0 10px 24px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 16px;
+      }
+
+      .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+      }
+
+      .sidebar-btn {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: left;
+        transition: background 0.15s, color 0.15s;
+      }
+
+      .sidebar-btn svg {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+
+      .sidebar-btn:hover {
+        background: var(--surface-2);
+        color: var(--text);
+      }
+
+      .sidebar-btn.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .bottom-nav {
+        display: none;
+      }
+
+      .main-wrap {
+        padding-bottom: 32px;
+      }
+
+      .topbar .brand {
+        display: none;
+      }
+
+      .content {
+        padding: 24px 32px;
+      }
+    }
+
+    /* Common UI */
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s, opacity 0.15s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+
+    .btn-danger {
+      background: rgba(225, 29, 72, 0.08);
+      color: var(--danger);
+      border: 1px solid rgba(225, 29, 72, 0.28);
+    }
+
+    .btn-icon {
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    input, select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      width: 100%;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    /* Banner */
+    .setup-banner {
+      background: rgba(255, 122, 0, 0.12);
+      border: 1px solid rgba(255, 122, 0, 0.4);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    /* Dashboard */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 4px 0;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 900px) {
+      .dash-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .donut-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    @media (min-width: 480px) {
+      .donut-wrap {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
+    .donut-svg {
+      width: 160px;
+      height: 160px;
+      flex-shrink: 0;
+    }
+
+    .cat-list {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cat-row-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .cat-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .cat-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* Daily Chart */
+    .daily-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 170px;
+      padding-top: 16px;
+      overflow-x: auto;
+    }
+
+    .day-col {
+      flex: 1;
+      min-width: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .day-bar {
+      width: 100%;
+      max-width: 18px;
+      background: var(--accent);
+      border-radius: 4px 4px 0 0;
+      min-height: 2px;
+      transition: height 0.25s ease;
+    }
+
+    .day-bar.zero {
+      background: var(--surface-2);
+      height: 2px !important;
+    }
+
+    .day-label {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    /* Capture / Upload */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 18px;
+      text-align: center;
+      background: var(--surface);
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .capture-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .preview-thumb {
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 10px;
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      object-fit: contain;
+    }
+
+    /* Review Editor */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .meta-grid {
+        grid-template-columns: 1fr 2fr;
+      }
+    }
+
+    .item-editor-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      padding: 12px;
+      background: var(--surface-2);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+
+    @media (min-width: 768px) {
+      .item-editor-row {
+        grid-template-columns: 2fr 1.2fr 1fr auto;
+        align-items: center;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid var(--border);
+        border-radius: 0;
+        padding: 10px 0;
+        margin-bottom: 0;
+      }
+    }
+
+    .review-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .total-display {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* History Table (PC) & Cards (Mobile) */
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .filter-bar {
+        grid-template-columns: 2fr 1fr 1fr;
+      }
+    }
+
+    .tx-table-wrap {
+      display: none;
+      overflow-x: auto;
+    }
+
+    .tx-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (min-width: 768px) {
+      .tx-table-wrap {
+        display: block;
+      }
+      .tx-cards {
+        display: none;
+      }
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th {
+      text-align: left;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background: rgba(15, 23, 42, 0.025);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .tx-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .tx-card-left {
+      min-width: 0;
+    }
+
+    .tx-card-title {
+      font-weight: 700;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tx-card-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tx-card-amount {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-header h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    /* Loading & Toast */
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid rgba(15, 23, 42, 0.12);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 60;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      transform: translateY(-20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+      color: #be123c;
+    }
+
+    .toast.success {
+      border-color: var(--success);
+      color: #047857;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>ReceiptLog</span>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="sidebar-btn active" data-view="capture">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          撮影 / 入力
+        </button>
+        <button class="sidebar-btn" data-view="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          ホーム
+        </button>
+        <button class="sidebar-btn" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          履歴
+        </button>
+      </nav>
+      <button class="sidebar-btn" id="openSettingsDesktop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        API設定
+      </button>
+    </aside>
+
+    <div class="main-wrap">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>ReceiptLog</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
+          <input type="month" id="globalMonthPicker" style="width:auto;padding:7px 10px;font-size:13px;" />
+          <button class="btn btn-secondary btn-icon" id="openSettingsMobile">設定</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div id="setupBanner" class="setup-banner hidden">
+          <span>GASウェブアプリURLが未設定です。設定画面からURLとパスコードを入力してください。</span>
+          <button class="btn btn-primary btn-icon" id="bannerSettingsBtn">設定を開く</button>
+        </div>
+
+        <!-- VIEW 1: 撮影 / 入力 -->
+        <section id="view-capture" class="view active">
+          <div class="tabs">
+            <button class="tab-btn active" data-capture-tab="ai">レシートAI解析</button>
+            <button class="tab-btn" data-capture-tab="manual">手動入力</button>
+          </div>
+
+          <!-- AI OCR Panel -->
+          <div id="panel-ai">
+            <div class="dropzone" id="dropzone">
+              <div style="font-size:15px;font-weight:700;margin-bottom:6px;">レシートを撮影またはドロップ</div>
+              <div style="font-size:12px;color:var(--text-muted);">送信前に長辺1200px・JPEG品質0.8へ自動圧縮します</div>
+
+              <div class="capture-actions">
+                <label class="btn btn-primary" style="margin:0;cursor:pointer;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  カメラで撮影
+                  <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <label class="btn btn-secondary" style="margin:0;cursor:pointer;">
+                  ファイル / アルバムから選択
+                  <input type="file" id="fileInput" accept="image/*" class="hidden" />
+                </label>
+              </div>
+
+              <img id="receiptPreview" class="preview-thumb hidden" alt="レシートプレビュー" />
+
+              <div id="analyzingBox" class="hidden" style="margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;">
+                <span class="spinner"></span>
+                <span style="font-size:14px;color:var(--text-muted);">Gemini AIが品目とカテゴリを解析中...</span>
+              </div>
+            </div>
+
+            <!-- プレビュー＆修正確認エリア -->
+            <div id="reviewCard" class="card hidden" style="margin-top:16px;">
+              <div class="card-title">
+                <span>解析結果の確認・修正</span>
+                <button class="btn btn-secondary btn-icon" id="addRowBtn">+ 行を追加</button>
+              </div>
+
+              <div class="meta-grid">
+                <div>
+                  <label for="reviewDate">購入日</label>
+                  <input type="date" id="reviewDate" />
+                </div>
+                <div>
+                  <label for="reviewStore">店舗名</label>
+                  <input type="text" id="reviewStore" placeholder="例: ライフ 町田店" />
+                </div>
+              </div>
+
+              <div id="reviewItemsContainer"></div>
+
+              <div class="review-footer">
+                <div>
+                  <span style="font-size:12px;color:var(--text-muted);display:block;">合計金額</span>
+                  <span class="total-display" id="reviewTotal">¥0</span>
+                </div>
+                <div style="display:flex;gap:10px;">
+                  <button class="btn btn-secondary" id="cancelReviewBtn">クリア</button>
+                  <button class="btn btn-primary" id="saveReviewBtn">登録する</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Entry Panel -->
+          <div id="panel-manual" class="card hidden">
+            <div class="card-title">手動で支出を登録</div>
+            <form id="manualForm" class="form-stack">
+              <div class="meta-grid" style="margin-bottom:0;">
+                <div>
+                  <label for="manualDate">購入日</label>
+                  <input type="date" id="manualDate" required />
+                </div>
+                <div>
+                  <label for="manualStore">店舗 / 支払先</label>
+                  <input type="text" id="manualStore" placeholder="例: 自販機、Suicaチャージ" required />
+                </div>
+              </div>
+              <div>
+                <label for="manualItem">品目名</label>
+                <input type="text" id="manualItem" placeholder="例: 緑茶、交通系ICチャージ" required />
+              </div>
+              <div class="meta-grid" style="margin-bottom:0;grid-template-columns:1fr 1fr;">
+                <div>
+                  <label for="manualCategory">カテゴリ</label>
+                  <select id="manualCategory"></select>
+                </div>
+                <div>
+                  <label for="manualAmount">金額（税込・円）</label>
+                  <input type="number" id="manualAmount" placeholder="150" required />
+                </div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                <button type="submit" class="btn btn-primary" id="saveManualBtn">登録する</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW 2: ホーム (ダッシュボード) -->
+        <section id="view-home" class="view">
+          <div class="kpi-grid">
+            <div class="card">
+              <div class="kpi-label">当月合計支出</div>
+              <div class="kpi-value" id="kpiTotal">¥0</div>
+              <div class="kpi-sub" id="kpiMonthLabel">-</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">予算状況</div>
+              <div class="kpi-value" id="kpiBudgetRate">-</div>
+              <div class="kpi-sub" id="kpiBudgetSub">予算未設定</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">明細件数</div>
+              <div class="kpi-value" id="kpiCount">0件</div>
+              <div class="kpi-sub">スプレッドシート記録済み</div>
+            </div>
+          </div>
+
+          <div class="dash-grid">
+            <div class="card">
+              <div class="card-title">カテゴリ別支出割合</div>
+              <div class="donut-wrap">
+                <svg class="donut-svg" viewBox="0 0 42 42" id="donutSvg">
+                  <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#e2e8f0" stroke-width="5"></circle>
+                </svg>
+                <div class="cat-list" id="categoryBreakdown"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">日別支出推移</div>
+              <div class="daily-chart" id="dailyChart"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: 履歴 -->
+        <section id="view-history" class="view">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="filter-bar" style="margin-bottom:0;">
+              <input type="search" id="searchQuery" placeholder="店舗名・品目名で検索..." />
+              <select id="filterCategory">
+                <option value="">すべてのカテゴリ</option>
+              </select>
+              <button class="btn btn-secondary" id="refreshBtn">再読み込み</button>
+            </div>
+          </div>
+
+          <div class="card tx-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>日付</th>
+                  <th>店舗名</th>
+                  <th>品目名</th>
+                  <th>カテゴリ</th>
+                  <th style="text-align:right;">金額</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="tx-cards" id="txCards"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-view="capture">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        撮影/入力
+      </button>
+      <button class="nav-btn" data-view="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        ホーム
+      </button>
+      <button class="nav-btn" data-view="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        履歴
+      </button>
+    </nav>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>API接続設定</h3>
+        <button class="btn btn-secondary btn-icon" id="closeSettingsBtn">閉じる</button>
+      </div>
+      <div class="form-stack">
+        <div>
+          <label for="cfgGasUrl">GAS ウェブアプリ URL</label>
+          <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div>
+          <label for="cfgAuthToken">認証パスコード (authToken)</label>
+          <input type="password" id="cfgAuthToken" placeholder="GASのスクリプトプロパティ AUTH_TOKEN と一致" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="saveSettingsBtn">保存して接続</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>明細の編集</h3>
+        <button class="btn btn-secondary btn-icon" id="closeEditBtn">閉じる</button>
+      </div>
+      <form id="editForm" class="form-stack">
+        <input type="hidden" id="editId" />
+        <div>
+          <label for="editDate">日付</label>
+          <input type="date" id="editDate" required />
+        </div>
+        <div>
+          <label for="editStore">店舗名</label>
+          <input type="text" id="editStore" required />
+        </div>
+        <div>
+          <label for="editItem">品目名</label>
+          <input type="text" id="editItem" required />
+        </div>
+        <div>
+          <label for="editCategory">カテゴリ</label>
+          <select id="editCategory"></select>
+        </div>
+        <div>
+          <label for="editAmount">金額（円）</label>
+          <input type="number" id="editAmount" required />
+        </div>
+        <div class="modal-actions" style="justify-content:space-between;">
+          <button type="button" class="btn btn-danger" id="deleteTxBtn">削除</button>
+          <button type="submit" class="btn btn-primary" id="updateTxBtn">更新する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_CATEGORIES = [
+      { category_name: '食費', color_code: '#FF7A00' },
+      { category_name: '日用品', color_code: '#38BDF8' },
+      { category_name: '交通費', color_code: '#10B981' },
+      { category_name: '交際費', color_code: '#F43F5E' },
+      { category_name: '趣味・娯楽', color_code: '#A855F7' },
+      { category_name: '医療・健康', color_code: '#14B8A6' },
+      { category_name: '衣服・美容', color_code: '#EC4899' },
+      { category_name: 'その他', color_code: '#94A3B8' }
+    ];
+
+    const state = {
+      gasUrl: localStorage.getItem('receiptlog_gas_url') || '',
+      authToken: localStorage.getItem('receiptlog_auth_token') || '',
+      yearMonth: new Date().toISOString().slice(0, 7),
+      categories: DEFAULT_CATEGORIES,
+      transactions: [],
+      summary: null,
+      categoryTotals: [],
+      reviewItems: []
+    };
+
+    // DOM refs
+    const globalMonthPicker = document.getElementById('globalMonthPicker');
+    const setupBanner = document.getElementById('setupBanner');
+    const toastEl = document.getElementById('toast');
+
+    // Init
+    (function init() {
+      const today = new Date().toISOString().slice(0, 10);
+      globalMonthPicker.value = state.yearMonth;
+      document.getElementById('manualDate').value = today;
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      bindNavigation();
+      bindSettings();
+      bindCapture();
+      bindManual();
+      bindHistory();
+      renderCategorySelects();
+      checkConfigBanner();
+
+      if (state.gasUrl) {
+        loadDashboardData();
+      }
+    })();
+
+    function showToast(msg, type = '') {
+      toastEl.textContent = msg;
+      toastEl.className = 'toast show ' + type;
+      clearTimeout(toastEl._timer);
+      toastEl._timer = setTimeout(() => {
+        toastEl.className = 'toast';
+      }, 3200);
+    }
+
+    function checkConfigBanner() {
+      setupBanner.classList.toggle('hidden', Boolean(state.gasUrl));
+    }
+
+    async function callGas(action, payload = {}) {
+      if (!state.gasUrl) {
+        throw new Error('GASウェブアプリURLが設定されていません。');
+      }
+      const res = await fetch(state.gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action,
+          authToken: state.authToken,
+          ...payload
+        })
+      });
+      if (!res.ok) {
+        throw new Error('通信エラー: HTTP ' + res.status);
+      }
+      const data = await res.json();
+      if (data.status === 'error') {
+        throw new Error(data.message || 'APIエラーが発生しました');
+      }
+      return data;
+    }
+
+    /* Navigation */
+    function bindNavigation() {
+      const switchView = (viewName) => {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById('view-' + viewName).classList.add('active');
+        document.querySelectorAll('[data-view]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.view === viewName);
+        });
+      };
+
+      document.querySelectorAll('[data-view]').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+
+      globalMonthPicker.addEventListener('change', () => {
+        state.yearMonth = globalMonthPicker.value;
+        if (state.gasUrl) loadDashboardData();
+      });
+
+      document.querySelectorAll('[data-capture-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-capture-tab]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const isAi = btn.dataset.captureTab === 'ai';
+          document.getElementById('panel-ai').classList.toggle('hidden', !isAi);
+          document.getElementById('panel-manual').classList.toggle('hidden', isAi);
+        });
+      });
+    }
+
+    /* Settings */
+    function bindSettings() {
+      const modal = document.getElementById('settingsModal');
+      const open = () => {
+        document.getElementById('cfgGasUrl').value = state.gasUrl;
+        document.getElementById('cfgAuthToken').value = state.authToken;
+        modal.classList.add('open');
+      };
+      document.getElementById('openSettingsDesktop').addEventListener('click', open);
+      document.getElementById('openSettingsMobile').addEventListener('click', open);
+      document.getElementById('bannerSettingsBtn').addEventListener('click', open);
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => modal.classList.remove('open'));
+
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.gasUrl = document.getElementById('cfgGasUrl').value.trim();
+        state.authToken = document.getElementById('cfgAuthToken').value.trim();
+        localStorage.setItem('receiptlog_gas_url', state.gasUrl);
+        localStorage.setItem('receiptlog_auth_token', state.authToken);
+        modal.classList.remove('open');
+        checkConfigBanner();
+        if (state.gasUrl) {
+          showToast('設定を保存しました', 'success');
+          loadDashboardData();
+        }
+      });
+    }
+
+    /* Image Compression & AI Receipt Analysis */
+    function bindCapture() {
+      const dropzone = document.getElementById('dropzone');
+      const cameraInput = document.getElementById('cameraInput');
+      const fileInput = document.getElementById('fileInput');
+
+      const onFile = (file) => {
+        if (!file || !file.type.startsWith('image/')) return;
+        processReceiptFile(file);
+      };
+
+      cameraInput.addEventListener('change', e => onFile(e.target.files[0]));
+      fileInput.addEventListener('change', e => onFile(e.target.files[0]));
+
+      dropzone.addEventListener('dragover', e => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
+      });
+
+      document.getElementById('addRowBtn').addEventListener('click', () => {
+        state.reviewItems.push({
+          item_name: '',
+          category: state.categories[0]?.category_name || '食費',
+          amount: 0
+        });
+        renderReviewItems();
+      });
+
+      document.getElementById('cancelReviewBtn').addEventListener('click', () => {
+        state.reviewItems = [];
+        document.getElementById('reviewCard').classList.add('hidden');
+        document.getElementById('receiptPreview').classList.add('hidden');
+        cameraInput.value = '';
+        fileInput.value = '';
+      });
+
+      document.getElementById('saveReviewBtn').addEventListener('click', async () => {
+        if (state.reviewItems.length === 0) {
+          showToast('明細を1件以上入力してください', 'error');
+          return;
+        }
+        const btn = document.getElementById('saveReviewBtn');
+        btn.disabled = true;
+        try {
+          const res = await callGas('saveTransactions', {
+            date: document.getElementById('reviewDate').value,
+            store: document.getElementById('reviewStore').value.trim(),
+            items: state.reviewItems
+          });
+          showToast(`${res.savedCount}件の明細を登録しました`, 'success');
+          document.getElementById('cancelReviewBtn').click();
+          loadDashboardData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    function compressImage(file, maxDim = 1200, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('画像データのデコードに失敗しました'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({
+              dataUrl,
+              base64: dataUrl.split(',')[1],
+              mimeType: 'image/jpeg'
+            });
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function processReceiptFile(file) {
+      const previewEl = document.getElementById('receiptPreview');
+      const analyzingBox = document.getElementById('analyzingBox');
+      try {
+        const compressed = await compressImage(file, 1200, 0.8);
+        previewEl.src = compressed.dataUrl;
+        previewEl.classList.remove('hidden');
+        analyzingBox.classList.remove('hidden');
+
+        const result = await callGas('analyzeReceipt', {
+          imageBase64: compressed.base64,
+          mimeType: compressed.mimeType
+        });
+
+        document.getElementById('reviewDate').value = result.date || new Date().toISOString().slice(0, 10);
+        document.getElementById('reviewStore').value = result.store || '';
+        state.reviewItems = Array.isArray(result.items) ? result.items : [];
+        renderReviewItems();
+        document.getElementById('reviewCard').classList.remove('hidden');
+        showToast('レシートを解析しました。内容を確認してください', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        analyzingBox.classList.add('hidden');
+      }
+    }
+
+    function renderReviewItems() {
+      const container = document.getElementById('reviewItemsContainer');
+      container.innerHTML = '';
+
+      state.reviewItems.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'item-editor-row';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = item.item_name || '';
+        nameInput.placeholder = '品目名';
+        nameInput.addEventListener('input', e => {
+          state.reviewItems[idx].item_name = e.target.value;
+        });
+
+        const catSelect = document.createElement('select');
+        state.categories.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.category_name;
+          opt.textContent = c.category_name;
+          if (c.category_name === item.category) opt.selected = true;
+          catSelect.appendChild(opt);
+        });
+        catSelect.addEventListener('change', e => {
+          state.reviewItems[idx].category = e.target.value;
+        });
+
+        const amtInput = document.createElement('input');
+        amtInput.type = 'number';
+        amtInput.value = item.amount ?? 0;
+        amtInput.placeholder = '金額';
+        amtInput.addEventListener('input', e => {
+          state.reviewItems[idx].amount = Number(e.target.value) || 0;
+          updateReviewTotal();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger btn-icon';
+        delBtn.textContent = '削除';
+        delBtn.addEventListener('click', () => {
+          state.reviewItems.splice(idx, 1);
+          renderReviewItems();
+        });
+
+        row.append(nameInput, catSelect, amtInput, delBtn);
+        container.appendChild(row);
+      });
+
+      updateReviewTotal();
+    }
+
+    function updateReviewTotal() {
+      const sum = state.reviewItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+      document.getElementById('reviewTotal').textContent = '¥' + sum.toLocaleString();
+    }
+
+    /* Manual Entry */
+    function bindManual() {
+      document.getElementById('manualForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('saveManualBtn');
+        btn.disabled = true;
+        try {
+          await callGas('saveTransactions', {
+            date: document.getElementById('manualDate').value,
+            store: document.getElementById('manualStore').value.trim(),
+            items: [{
+              item_name: document.getElementById('manualItem').value.trim(),
+              category: document.getElementById('manualCategory').value,
+              amount: Number(document.getElementById('manualAmount').value) || 0
+            }]
+          });
+          showToast('支出を登録しました', 'success');
+          document.getElementById('manualStore').value = '';
+          document.getElementById('manualItem').value = '';
+          document.getElementById('manualAmount').value = '';
+          loadDashboardData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    /* Dashboard & Data Fetching */
+    async function loadDashboardData() {
+      try {
+        const res = await callGas('getDashboardData', { yearMonth: state.yearMonth });
+        state.summary = res.summary;
+        state.categoryTotals = res.categoryTotals || [];
+        state.transactions = res.transactions || [];
+        if (Array.isArray(res.categories) && res.categories.length > 0) {
+          state.categories = res.categories;
+          renderCategorySelects();
+        }
+        renderDashboard();
+        renderHistory();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderCategorySelects() {
+      const manualSel = document.getElementById('manualCategory');
+      const editSel = document.getElementById('editCategory');
+      const filterSel = document.getElementById('filterCategory');
+
+      [manualSel, editSel].forEach(sel => {
+        const prev = sel.value;
+        sel.innerHTML = '';
+        state.categories.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.category_name;
+          opt.textContent = c.category_name;
+          sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
+      });
+
+      const prevFilter = filterSel.value;
+      filterSel.innerHTML = '<option value="">すべてのカテゴリ</option>';
+      state.categories.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.category_name;
+        opt.textContent = c.category_name;
+        filterSel.appendChild(opt);
+      });
+      filterSel.value = prevFilter;
+    }
+
+    function renderDashboard() {
+      const s = state.summary || { yearMonth: state.yearMonth, totalAmount: 0, budget: 0, transactionCount: 0, dailyTotals: {} };
+      document.getElementById('kpiTotal').textContent = '¥' + (s.totalAmount || 0).toLocaleString();
+      document.getElementById('kpiMonthLabel').textContent = s.yearMonth + ' 月間支出';
+      document.getElementById('kpiCount').textContent = (s.transactionCount || 0) + '件';
+
+      if (s.budget > 0) {
+        const rate = ((s.totalAmount / s.budget) * 100).toFixed(1);
+        const remain = s.budget - s.totalAmount;
+        document.getElementById('kpiBudgetRate').textContent = rate + '%';
+        document.getElementById('kpiBudgetSub').textContent =
+          `予算 ¥${s.budget.toLocaleString()} / 残り ¥${remain.toLocaleString()}`;
+      } else {
+        document.getElementById('kpiBudgetRate').textContent = '—';
+        document.getElementById('kpiBudgetSub').textContent = 'Configシートで予算設定可能';
+      }
+
+      // Donut SVG + Breakdown
+      const svg = document.getElementById('donutSvg');
+      const list = document.getElementById('categoryBreakdown');
+      svg.innerHTML = '<circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#e2e8f0" stroke-width="5"></circle>';
+      list.innerHTML = '';
+
+      if (state.categoryTotals.length === 0) {
+        list.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">この月のデータはありません</div>';
+      } else {
+        let offset = 25;
+        state.categoryTotals.forEach(cat => {
+          const pct = cat.percentage || 0;
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('cx', '21');
+          circle.setAttribute('cy', '21');
+          circle.setAttribute('r', '15.91549430918954');
+          circle.setAttribute('fill', 'transparent');
+          circle.setAttribute('stroke', cat.color_code || '#94A3B8');
+          circle.setAttribute('stroke-width', '5');
+          circle.setAttribute('stroke-dasharray', `${pct} ${100 - pct}`);
+          circle.setAttribute('stroke-dashoffset', String(offset));
+          svg.appendChild(circle);
+          offset -= pct;
+
+          const item = document.createElement('div');
+          item.innerHTML = `
+            <div class="cat-row-top">
+              <span class="cat-name-wrap">
+                <span class="cat-dot" style="background:${cat.color_code}"></span>
+                <span>${escapeHtml(cat.category)}</span>
+              </span>
+              <span>¥${cat.amount.toLocaleString()} <small style="color:var(--text-muted)">(${pct}%)</small></span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%;background:${cat.color_code}"></div>
+            </div>
+          `;
+          list.appendChild(item);
+        });
+      }
+
+      // Daily Bar Chart
+      const chart = document.getElementById('dailyChart');
+      chart.innerHTML = '';
+      const [y, m] = s.yearMonth.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const daily = s.dailyTotals || {};
+      const maxDayVal = Math.max(1, ...Object.values(daily));
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${s.yearMonth}-${String(d).padStart(2, '0')}`;
+        const val = daily[key] || 0;
+        const heightPct = val > 0 ? Math.max(4, Math.round((val / maxDayVal) * 100)) : 0;
+
+        const col = document.createElement('div');
+        col.className = 'day-col';
+        col.title = `${key}: ¥${val.toLocaleString()}`;
+        col.innerHTML = `
+          <div class="day-bar ${val === 0 ? 'zero' : ''}" style="height:${heightPct}%"></div>
+          <span class="day-label">${d === 1 || d % 5 === 0 ? d : ''}</span>
+        `;
+        chart.appendChild(col);
+      }
+    }
+
+    /* History & Edit */
+    function bindHistory() {
+      document.getElementById('searchQuery').addEventListener('input', renderHistory);
+      document.getElementById('filterCategory').addEventListener('change', renderHistory);
+      document.getElementById('refreshBtn').addEventListener('click', loadDashboardData);
+
+      const editModal = document.getElementById('editModal');
+      document.getElementById('closeEditBtn').addEventListener('click', () => editModal.classList.remove('open'));
+
+      document.getElementById('editForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editId').value;
+        try {
+          await callGas('updateTransaction', {
+            id,
+            operation: 'update',
+            data: {
+              date: document.getElementById('editDate').value,
+              store: document.getElementById('editStore').value.trim(),
+              item_name: document.getElementById('editItem').value.trim(),
+              category: document.getElementById('editCategory').value,
+              amount: Number(document.getElementById('editAmount').value) || 0
+            }
+          });
+          editModal.classList.remove('open');
+          showToast('明細を更新しました', 'success');
+          loadDashboardData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('deleteTxBtn').addEventListener('click', async () => {
+        if (!confirm('この明細を削除しますか？')) return;
+        const id = document.getElementById('editId').value;
+        try {
+          await callGas('updateTransaction', { id, operation: 'delete' });
+          editModal.classList.remove('open');
+          showToast('明細を削除しました', 'success');
+          loadDashboardData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    function openEditModal(tx) {
+      document.getElementById('editId').value = tx.id;
+      document.getElementById('editDate').value = tx.date;
+      document.getElementById('editStore').value = tx.store;
+      document.getElementById('editItem').value = tx.item_name;
+      document.getElementById('editCategory').value = tx.category;
+      document.getElementById('editAmount').value = tx.amount;
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function getCatColor(name) {
+      return (state.categories.find(c => c.category_name === name) || {}).color_code || '#94A3B8';
+    }
+
+    function renderHistory() {
+      const q = document.getElementById('searchQuery').value.trim().toLowerCase();
+      const cat = document.getElementById('filterCategory').value;
+
+      const filtered = state.transactions.filter(tx => {
+        if (cat && tx.category !== cat) return false;
+        if (q && !`${tx.store} ${tx.item_name}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('txTableBody');
+      const cards = document.getElementById('txCards');
+      tbody.innerHTML = '';
+      cards.innerHTML = '';
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">該当する明細がありません</td></tr>';
+        cards.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">該当する明細がありません</div>';
+        return;
+      }
+
+      filtered.forEach(tx => {
+        const color = getCatColor(tx.category);
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(tx.date)}</td>
+          <td>${escapeHtml(tx.store)}</td>
+          <td>${escapeHtml(tx.item_name)}</td>
+          <td><span class="badge"><span class="cat-dot" style="background:${color}"></span>${escapeHtml(tx.category)}</span></td>
+          <td style="text-align:right;font-weight:700;">¥${tx.amount.toLocaleString()}</td>
+          <td style="text-align:right;"><button class="btn btn-secondary btn-icon">編集</button></td>
+        `;
+        tr.querySelector('button').addEventListener('click', () => openEditModal(tx));
+        tbody.appendChild(tr);
+
+        const card = document.createElement('div');
+        card.className = 'tx-card';
+        card.innerHTML = `
+          <div class="tx-card-left">
+            <div class="tx-card-title">${escapeHtml(tx.item_name)}</div>
+            <div class="tx-card-meta">
+              <span>${escapeHtml(tx.date)}</span>
+              <span>${escapeHtml(tx.store)}</span>
+              <span class="badge"><span class="cat-dot" style="background:${color}"></span>${escapeHtml(tx.category)}</span>
+            </div>
+          </div>
+          <div class="tx-card-amount">¥${tx.amount.toLocaleString()}</div>
+        `;
+        card.addEventListener('click', () => openEditModal(tx));
+        cards.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
