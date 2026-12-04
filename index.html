@@ -42,6 +42,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", Roboto, sans-serif;
       line-height: 1.5;
       min-height: 100dvh;
+      overflow-x: hidden;
     }
 
     /* Layout Shell */
@@ -56,6 +57,7 @@
 
     .main-wrap {
       flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px);
@@ -231,7 +233,8 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px;
+      padding: 16px;
+      min-width: 0;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
 
@@ -370,13 +373,13 @@
 
     .dash-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 16px;
     }
 
     @media (min-width: 900px) {
       .dash-grid {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
@@ -402,6 +405,7 @@
 
     .cat-list {
       width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -494,14 +498,15 @@
       z-index: 1;
       display: flex;
       align-items: flex-end;
-      gap: 3px;
+      gap: 2px;
       height: 100%;
-      overflow-x: auto;
+      width: 100%;
+      overflow: hidden;
     }
 
     .day-col {
       flex: 1;
-      min-width: 8px;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
