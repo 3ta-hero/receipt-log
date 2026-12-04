@@ -1201,7 +1201,7 @@
                 </div>
                 <div>
                   <label for="manualPayment">支払い手段（任意）</label>
-                  <input type="text" id="manualPayment" list="paymentPresets" placeholder="例: クレカ(1234), PayPay, 現金" />
+                  <input type="text" id="manualPayment" list="paymentPresets" placeholder="例: クレカ, PayPay, 現金" />
                 </div>
                 <div>
                   <label for="manualAmount">金額（円）</label>
@@ -1407,7 +1407,7 @@
         </div>
         <div>
           <label for="editPayment">支払い手段</label>
-          <input type="text" id="editPayment" list="paymentPresets" placeholder="例: クレカ(1234), PayPay, 現金" />
+          <input type="text" id="editPayment" list="paymentPresets" placeholder="例: クレカ, PayPay, 現金" />
         </div>
         <div>
           <label for="editAmount">金額（円）</label>
@@ -1451,7 +1451,7 @@
     <option value="PASMO"></option>
     <option value="iD"></option>
     <option value="QUICPay"></option>
-    <option value="クレカ()"></option>
+    <option value="クレカ"></option>
   </datalist>
 
   <div class="toast" id="toast"></div>
@@ -1905,7 +1905,7 @@
           </div>
           <div>
             <label>支払い手段</label>
-            <input type="text" list="paymentPresets" value="${escapeHtml(receipt.payment_method || '')}" placeholder="例: クレカ(1234), PayPay" class="r-payment" />
+            <input type="text" list="paymentPresets" value="${escapeHtml(receipt.payment_method || '')}" placeholder="例: クレカ, PayPay" class="r-payment" />
           </div>
         `;
         metaGrid.querySelector('.r-date').addEventListener('input', e => {
