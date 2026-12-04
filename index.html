@@ -528,13 +528,78 @@
       margin-top: 16px;
     }
 
-    .preview-thumb {
-      max-width: 100%;
-      max-height: 240px;
+    .queue-wrap {
+      margin-top: 16px;
+      text-align: left;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+
+    .queue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .queue-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .queue-item {
+      position: relative;
+      width: 84px;
+      height: 84px;
       border-radius: 10px;
-      margin-top: 14px;
+      overflow: hidden;
       border: 1px solid var(--border);
-      object-fit: contain;
+      background: var(--surface-2);
+    }
+
+    .queue-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .queue-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.75);
+      color: #ffffff;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .receipt-block {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      background: var(--bg);
+    }
+
+    .receipt-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
     }
 
     /* Review Editor */
@@ -866,57 +931,55 @@
           <!-- AI OCR Panel -->
           <div id="panel-ai">
             <div class="dropzone" id="dropzone">
-              <div style="font-size:15px;font-weight:700;margin-bottom:6px;">レシートを撮影またはドロップ</div>
-              <div style="font-size:12px;color:var(--text-muted);">送信前に長辺1200px・JPEG品質0.8へ自動圧縮します</div>
+              <div style="font-size:15px;font-weight:700;margin-bottom:6px;">レシートを撮影または複数選択・ドロップ</div>
+              <div style="font-size:12px;color:var(--text-muted);">複数枚をまとめて1回のAPI通信で解析できます（1枚に複数レシートを並べた撮影も可）</div>
 
               <div class="capture-actions">
                 <label class="btn btn-primary" style="margin:0;cursor:pointer;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                  カメラで撮影
+                  カメラで撮影・追加
                   <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
                 </label>
                 <label class="btn btn-secondary" style="margin:0;cursor:pointer;">
-                  ファイル / アルバムから選択
-                  <input type="file" id="fileInput" accept="image/*" class="hidden" />
+                  アルバム / ファイル複数選択
+                  <input type="file" id="fileInput" accept="image/*" multiple class="hidden" />
                 </label>
               </div>
 
-              <img id="receiptPreview" class="preview-thumb hidden" alt="レシートプレビュー" />
+              <div id="queueWrap" class="queue-wrap hidden">
+                <div class="queue-header">
+                  <span id="queueCountLabel">待機中の画像: 0枚</span>
+                  <button type="button" class="btn btn-secondary btn-icon" id="clearQueueBtn">すべてクリア</button>
+                </div>
+                <div class="queue-grid" id="queueGrid"></div>
+                <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                  <button type="button" class="btn btn-primary" id="analyzeBatchBtn">まとめてAI解析する（API 1回）</button>
+                </div>
+              </div>
 
               <div id="analyzingBox" class="hidden" style="margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;">
                 <span class="spinner"></span>
-                <span style="font-size:14px;color:var(--text-muted);">Gemini AIが品目とカテゴリを解析中...</span>
+                <span style="font-size:14px;color:var(--text-muted);">Gemini AIがレシートを一括解析中...</span>
               </div>
             </div>
 
             <!-- プレビュー＆修正確認エリア -->
             <div id="reviewCard" class="card hidden" style="margin-top:16px;">
               <div class="card-title">
-                <span>解析結果の確認・修正</span>
-                <button class="btn btn-secondary btn-icon" id="addRowBtn">+ 行を追加</button>
+                <span id="reviewTitle">解析結果の確認・修正</span>
+                <button type="button" class="btn btn-secondary btn-icon" id="addReceiptBtn">+ レシートを追加</button>
               </div>
 
-              <div class="meta-grid">
-                <div>
-                  <label for="reviewDate">購入日</label>
-                  <input type="date" id="reviewDate" />
-                </div>
-                <div>
-                  <label for="reviewStore">店舗名</label>
-                  <input type="text" id="reviewStore" placeholder="例: ライフ 町田店" />
-                </div>
-              </div>
-
-              <div id="reviewItemsContainer"></div>
+              <div id="reviewReceiptsContainer"></div>
 
               <div class="review-footer">
                 <div>
-                  <span style="font-size:12px;color:var(--text-muted);display:block;">合計金額</span>
+                  <span style="font-size:12px;color:var(--text-muted);display:block;">全レシート合計</span>
                   <span class="total-display" id="reviewTotal">¥0</span>
                 </div>
                 <div style="display:flex;gap:10px;">
-                  <button class="btn btn-secondary" id="cancelReviewBtn">クリア</button>
-                  <button class="btn btn-primary" id="saveReviewBtn">登録する</button>
+                  <button type="button" class="btn btn-secondary" id="cancelReviewBtn">クリア</button>
+                  <button type="button" class="btn btn-primary" id="saveReviewBtn">すべて登録する</button>
                 </div>
               </div>
             </div>
@@ -1127,7 +1190,8 @@
       transactions: [],
       summary: null,
       categoryTotals: [],
-      reviewItems: []
+      queuedImages: [],
+      reviewReceipts: []
     };
 
     // DOM refs
@@ -1251,19 +1315,30 @@
       });
     }
 
-    /* Image Compression & AI Receipt Analysis */
+    /* Image Compression & Batch AI Receipt Analysis */
     function bindCapture() {
       const dropzone = document.getElementById('dropzone');
       const cameraInput = document.getElementById('cameraInput');
       const fileInput = document.getElementById('fileInput');
 
-      const onFile = (file) => {
-        if (!file || !file.type.startsWith('image/')) return;
-        processReceiptFile(file);
+      const onFiles = async (fileList) => {
+        const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) return;
+        for (const file of files) {
+          try {
+            const compressed = await compressImage(file, 1200, 0.8);
+            state.queuedImages.push(compressed);
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        cameraInput.value = '';
+        fileInput.value = '';
+        renderQueue();
       };
 
-      cameraInput.addEventListener('change', e => onFile(e.target.files[0]));
-      fileInput.addEventListener('change', e => onFile(e.target.files[0]));
+      cameraInput.addEventListener('change', e => onFiles(e.target.files));
+      fileInput.addEventListener('change', e => onFiles(e.target.files));
 
       dropzone.addEventListener('dragover', e => {
         e.preventDefault();
@@ -1273,41 +1348,49 @@
       dropzone.addEventListener('drop', e => {
         e.preventDefault();
         dropzone.classList.remove('dragover');
-        if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
+        onFiles(e.dataTransfer.files);
       });
 
-      document.getElementById('addRowBtn').addEventListener('click', () => {
-        state.reviewItems.push({
-          item_name: '',
-          category: state.categories[0]?.category_name || '食費',
-          amount: 0
+      document.getElementById('clearQueueBtn').addEventListener('click', () => {
+        state.queuedImages = [];
+        renderQueue();
+      });
+
+      document.getElementById('analyzeBatchBtn').addEventListener('click', analyzeQueuedImages);
+
+      document.getElementById('addReceiptBtn').addEventListener('click', () => {
+        state.reviewReceipts.push({
+          date: new Date().toISOString().slice(0, 10),
+          store: '',
+          items: [{
+            item_name: '',
+            category: state.categories[0]?.category_name || '食費',
+            amount: 0
+          }]
         });
-        renderReviewItems();
+        renderReviewReceipts();
       });
 
       document.getElementById('cancelReviewBtn').addEventListener('click', () => {
-        state.reviewItems = [];
+        state.reviewReceipts = [];
         document.getElementById('reviewCard').classList.add('hidden');
-        document.getElementById('receiptPreview').classList.add('hidden');
-        cameraInput.value = '';
-        fileInput.value = '';
       });
 
       document.getElementById('saveReviewBtn').addEventListener('click', async () => {
-        if (state.reviewItems.length === 0) {
-          showToast('明細を1件以上入力してください', 'error');
+        const validReceipts = state.reviewReceipts.filter(r => Array.isArray(r.items) && r.items.length > 0);
+        if (validReceipts.length === 0) {
+          showToast('登録する明細がありません', 'error');
           return;
         }
         const btn = document.getElementById('saveReviewBtn');
         btn.disabled = true;
         try {
-          const res = await callGas('saveTransactions', {
-            date: document.getElementById('reviewDate').value,
-            store: document.getElementById('reviewStore').value.trim(),
-            items: state.reviewItems
-          });
-          showToast(`${res.savedCount}件の明細を登録しました`, 'success');
-          document.getElementById('cancelReviewBtn').click();
+          const res = await callGas('saveTransactions', { receipts: validReceipts });
+          showToast(`${res.receiptCount || validReceipts.length}件のレシート（計${res.savedCount}明細）を登録しました`, 'success');
+          state.reviewReceipts = [];
+          state.queuedImages = [];
+          renderQueue();
+          document.getElementById('reviewCard').classList.add('hidden');
           loadDashboardData();
         } catch (err) {
           showToast(err.message, 'error');
@@ -1315,6 +1398,69 @@
           btn.disabled = false;
         }
       });
+    }
+
+    function renderQueue() {
+      const wrap = document.getElementById('queueWrap');
+      const grid = document.getElementById('queueGrid');
+      const countLabel = document.getElementById('queueCountLabel');
+      const analyzeBtn = document.getElementById('analyzeBatchBtn');
+
+      if (state.queuedImages.length === 0) {
+        wrap.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      countLabel.textContent = `待機中の画像: ${state.queuedImages.length}枚`;
+      analyzeBtn.textContent = `${state.queuedImages.length}枚をまとめてAI解析する（API 1回）`;
+      grid.innerHTML = '';
+
+      state.queuedImages.forEach((img, idx) => {
+        const item = document.createElement('div');
+        item.className = 'queue-item';
+        item.innerHTML = `
+          <img src="${img.dataUrl}" alt="待機画像 ${idx + 1}" />
+          <button type="button" class="queue-remove" title="削除">×</button>
+        `;
+        item.querySelector('.queue-remove').addEventListener('click', () => {
+          state.queuedImages.splice(idx, 1);
+          renderQueue();
+        });
+        grid.appendChild(item);
+      });
+    }
+
+    async function analyzeQueuedImages() {
+      if (state.queuedImages.length === 0) return;
+      const analyzingBox = document.getElementById('analyzingBox');
+      const btn = document.getElementById('analyzeBatchBtn');
+      analyzingBox.classList.remove('hidden');
+      btn.disabled = true;
+
+      try {
+        const result = await callGas('analyzeReceipt', {
+          images: state.queuedImages.map(img => ({
+            imageBase64: img.base64,
+            mimeType: img.mimeType
+          }))
+        });
+
+        const receipts = Array.isArray(result.receipts) && result.receipts.length > 0
+          ? result.receipts
+          : [{ store: result.store, date: result.date, items: result.items || [] }];
+
+        state.reviewReceipts = receipts;
+        renderReviewReceipts();
+        document.getElementById('reviewCard').classList.remove('hidden');
+        showToast(`${receipts.length}件のレシートを解析しました`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        analyzingBox.classList.add('hidden');
+        btn.disabled = false;
+      }
     }
 
     function compressImage(file, maxDim = 1200, quality = 0.8) {
@@ -1353,88 +1499,118 @@
       });
     }
 
-    async function processReceiptFile(file) {
-      const previewEl = document.getElementById('receiptPreview');
-      const analyzingBox = document.getElementById('analyzingBox');
-      try {
-        const compressed = await compressImage(file, 1200, 0.8);
-        previewEl.src = compressed.dataUrl;
-        previewEl.classList.remove('hidden');
-        analyzingBox.classList.remove('hidden');
-
-        const result = await callGas('analyzeReceipt', {
-          imageBase64: compressed.base64,
-          mimeType: compressed.mimeType
-        });
-
-        document.getElementById('reviewDate').value = result.date || new Date().toISOString().slice(0, 10);
-        document.getElementById('reviewStore').value = result.store || '';
-        state.reviewItems = Array.isArray(result.items) ? result.items : [];
-        renderReviewItems();
-        document.getElementById('reviewCard').classList.remove('hidden');
-        showToast('レシートを解析しました。内容を確認してください', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        analyzingBox.classList.add('hidden');
-      }
-    }
-
-    function renderReviewItems() {
-      const container = document.getElementById('reviewItemsContainer');
+    function renderReviewReceipts() {
+      const container = document.getElementById('reviewReceiptsContainer');
       container.innerHTML = '';
+      document.getElementById('reviewTitle').textContent = `解析結果の確認・修正（${state.reviewReceipts.length}件のレシート）`;
 
-      state.reviewItems.forEach((item, idx) => {
-        const row = document.createElement('div');
-        row.className = 'item-editor-row';
+      state.reviewReceipts.forEach((receipt, rIdx) => {
+        const block = document.createElement('div');
+        block.className = 'receipt-block';
 
-        const nameInput = document.createElement('input');
-        nameInput.type = 'text';
-        nameInput.value = item.item_name || '';
-        nameInput.placeholder = '品目名';
-        nameInput.addEventListener('input', e => {
-          state.reviewItems[idx].item_name = e.target.value;
+        const header = document.createElement('div');
+        header.className = 'receipt-block-header';
+        const subTotal = (receipt.items || []).reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+        header.innerHTML = `
+          <span>レシート #${rIdx + 1}（小計: <strong class="receipt-subtotal">¥${subTotal.toLocaleString()}</strong>）</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-secondary btn-icon add-row-btn">+ 行を追加</button>
+            <button type="button" class="btn btn-danger btn-icon remove-receipt-btn">除外</button>
+          </div>
+        `;
+
+        header.querySelector('.add-row-btn').addEventListener('click', () => {
+          receipt.items.push({
+            item_name: '',
+            category: state.categories[0]?.category_name || '食費',
+            amount: 0
+          });
+          renderReviewReceipts();
         });
 
-        const catSelect = document.createElement('select');
-        state.categories.forEach(c => {
-          const opt = document.createElement('option');
-          opt.value = c.category_name;
-          opt.textContent = c.category_name;
-          if (c.category_name === item.category) opt.selected = true;
-          catSelect.appendChild(opt);
-        });
-        catSelect.addEventListener('change', e => {
-          state.reviewItems[idx].category = e.target.value;
+        header.querySelector('.remove-receipt-btn').addEventListener('click', () => {
+          state.reviewReceipts.splice(rIdx, 1);
+          renderReviewReceipts();
         });
 
-        const amtInput = document.createElement('input');
-        amtInput.type = 'number';
-        amtInput.value = item.amount ?? 0;
-        amtInput.placeholder = '金額';
-        amtInput.addEventListener('input', e => {
-          state.reviewItems[idx].amount = Number(e.target.value) || 0;
-          updateReviewTotal();
+        const metaGrid = document.createElement('div');
+        metaGrid.className = 'meta-grid';
+        metaGrid.innerHTML = `
+          <div>
+            <label>購入日</label>
+            <input type="date" value="${escapeHtml(receipt.date || '')}" class="r-date" />
+          </div>
+          <div>
+            <label>店舗名</label>
+            <input type="text" value="${escapeHtml(receipt.store || '')}" placeholder="例: ライフ 町田店" class="r-store" />
+          </div>
+        `;
+        metaGrid.querySelector('.r-date').addEventListener('input', e => {
+          receipt.date = e.target.value;
+        });
+        metaGrid.querySelector('.r-store').addEventListener('input', e => {
+          receipt.store = e.target.value;
         });
 
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn btn-danger btn-icon';
-        delBtn.textContent = '削除';
-        delBtn.addEventListener('click', () => {
-          state.reviewItems.splice(idx, 1);
-          renderReviewItems();
+        const itemsWrap = document.createElement('div');
+        (receipt.items || []).forEach((item, iIdx) => {
+          const row = document.createElement('div');
+          row.className = 'item-editor-row';
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.value = item.item_name || '';
+          nameInput.placeholder = '品目名';
+          nameInput.addEventListener('input', e => {
+            item.item_name = e.target.value;
+          });
+
+          const catSelect = document.createElement('select');
+          state.categories.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.category_name;
+            opt.textContent = c.category_name;
+            if (c.category_name === item.category) opt.selected = true;
+            catSelect.appendChild(opt);
+          });
+          catSelect.addEventListener('change', e => {
+            item.category = e.target.value;
+          });
+
+          const amtInput = document.createElement('input');
+          amtInput.type = 'number';
+          amtInput.value = item.amount ?? 0;
+          amtInput.placeholder = '金額';
+          amtInput.addEventListener('input', e => {
+            item.amount = Number(e.target.value) || 0;
+            const newSub = (receipt.items || []).reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+            header.querySelector('.receipt-subtotal').textContent = '¥' + newSub.toLocaleString();
+            updateReviewTotal();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-icon';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', () => {
+            receipt.items.splice(iIdx, 1);
+            renderReviewReceipts();
+          });
+
+          row.append(nameInput, catSelect, amtInput, delBtn);
+          itemsWrap.appendChild(row);
         });
 
-        row.append(nameInput, catSelect, amtInput, delBtn);
-        container.appendChild(row);
+        block.append(header, metaGrid, itemsWrap);
+        container.appendChild(block);
       });
 
       updateReviewTotal();
     }
 
     function updateReviewTotal() {
-      const sum = state.reviewItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+      const sum = state.reviewReceipts.reduce((total, r) =>
+        total + (r.items || []).reduce((acc, it) => acc + (Number(it.amount) || 0), 0), 0);
       document.getElementById('reviewTotal').textContent = '¥' + sum.toLocaleString();
     }
 
