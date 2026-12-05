@@ -1109,6 +1109,7 @@
           <div class="tabs">
             <button class="tab-btn active" data-capture-tab="ai">レシートAI解析</button>
             <button class="tab-btn" data-capture-tab="manual">手動入力</button>
+            <button class="tab-btn" data-capture-tab="subs">定期・サブスク</button>
           </div>
 
           <!-- AI OCR Panel -->
@@ -1212,6 +1213,58 @@
                 <button type="submit" class="btn btn-primary" id="saveManualBtn">支出を登録する</button>
               </div>
             </form>
+          </div>
+          <!-- Subscription / Recurring Panel -->
+          <div id="panel-subs" class="hidden">
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-title">定期収支・サブスクを登録（更新日に自動計上）</div>
+              <form id="subForm" class="form-stack">
+                <div>
+                  <label>収支区分</label>
+                  <div class="type-toggle">
+                    <button type="button" class="type-toggle-btn active-expense" data-sub-type="expense">支出（サブスク）</button>
+                    <button type="button" class="type-toggle-btn" data-sub-type="income">収入（定期収入）</button>
+                    <button type="button" class="type-toggle-btn" data-sub-type="investment">投資（積立投資）</button>
+                  </div>
+                </div>
+                <div class="meta-grid" style="margin-bottom:0;">
+                  <div>
+                    <label for="subName" id="subNameLabel">サービス名</label>
+                    <input type="text" id="subName" placeholder="例: Netflix, Spotify, iCloud+" required />
+                  </div>
+                  <div>
+                    <label for="subBillingDay" id="subDayLabel">毎月の更新日（1〜31日）</label>
+                    <input type="number" id="subBillingDay" min="1" max="31" value="1" required />
+                  </div>
+                  <div>
+                    <label for="subAmount" id="subAmountLabel">月額（円）</label>
+                    <input type="number" id="subAmount" min="1" placeholder="1490" required />
+                  </div>
+                </div>
+                <div class="meta-grid" style="margin-bottom:0;grid-template-columns:1fr 1fr;">
+                  <div>
+                    <label for="subCategory">カテゴリ</label>
+                    <select id="subCategory"></select>
+                  </div>
+                  <div>
+                    <label for="subPayment" id="subPaymentLabel">支払い手段（任意）</label>
+                    <input type="text" id="subPayment" list="paymentPresets" placeholder="例: クレカ, PayPay" />
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:6px;">
+                  <span style="font-size:12px;color:var(--text-muted);">※31日設定時は月末日に自動計上されます</span>
+                  <button type="submit" class="btn btn-primary" id="saveSubBtn">サブスクを追加</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="flex-wrap:wrap;gap:8px;">
+                <span>登録済みの定期収支一覧</span>
+                <span id="subsTotalMonthly" style="font-size:12px;font-weight:700;">月額支出: ¥0 / 月額収入: ¥0</span>
+              </div>
+              <div id="subsList" class="form-stack"></div>
+            </div>
           </div>
         </section>
 
@@ -1492,11 +1545,13 @@
       periodType: 'month',
       categories: DEFAULT_CATEGORIES,
       transactions: [],
+      subscriptions: [],
       summary: null,
       categoryTotals: [],
       paymentMethodTotals: [],
       breakdownMode: 'category',
       manualType: 'expense',
+      subType: 'expense',
       queuedImages: [],
       reviewReceipts: []
     };
@@ -1521,6 +1576,7 @@
       bindBudgetAndBreakdown();
       bindCapture();
       bindManual();
+      bindSubscriptions();
       bindHistory();
       renderCategorySelects();
       checkConfigBanner();
@@ -1589,9 +1645,10 @@
         btn.addEventListener('click', () => {
           document.querySelectorAll('[data-capture-tab]').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          const isAi = btn.dataset.captureTab === 'ai';
-          document.getElementById('panel-ai').classList.toggle('hidden', !isAi);
-          document.getElementById('panel-manual').classList.toggle('hidden', isAi);
+          const target = btn.dataset.captureTab;
+          document.getElementById('panel-ai').classList.toggle('hidden', target !== 'ai');
+          document.getElementById('panel-manual').classList.toggle('hidden', target !== 'manual');
+          document.getElementById('panel-subs').classList.toggle('hidden', target !== 'subs');
         });
       });
     }
@@ -2062,8 +2119,10 @@
           state.categories = res.categories;
           renderCategorySelects();
         }
+        state.subscriptions = res.subscriptions || [];
         renderDashboard();
         renderHistory();
+        renderSubscriptions();
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -2083,6 +2142,8 @@
         filterSel.appendChild(opt);
       });
       filterSel.value = prevFilter;
+
+      renderSubCategorySelect();
     }
 
     function renderEditCategorySelect(txType) {
@@ -2287,6 +2348,154 @@
           </div>
         `;
         list.appendChild(item);
+      });
+    }
+
+    /* Subscriptions & Recurring Income */
+    function renderSubCategorySelect() {
+      const subSel = document.getElementById('subCategory');
+      if (!subSel) return;
+      const isIncome = state.subType === 'income';
+      const isInvest = state.subType === 'investment';
+      const source = isIncome ? INCOME_CATEGORIES : (isInvest ? INVESTMENT_CATEGORIES : state.categories);
+      const prev = subSel.value;
+      subSel.innerHTML = '';
+      source.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.category_name;
+        opt.textContent = c.category_name;
+        subSel.appendChild(opt);
+      });
+      if (prev && Array.from(subSel.options).some(o => o.value === prev)) {
+        subSel.value = prev;
+      } else if (!isIncome && !isInvest && state.categories.some(c => c.category_name === '趣味・娯楽')) {
+        subSel.value = '趣味・娯楽';
+      }
+    }
+
+    function bindSubscriptions() {
+      document.querySelectorAll('[data-sub-type]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.subType = btn.dataset.subType;
+          const isIncome = state.subType === 'income';
+          const isInvest = state.subType === 'investment';
+          document.querySelectorAll('[data-sub-type]').forEach(b => {
+            b.className = 'type-toggle-btn';
+          });
+          btn.classList.add(isIncome ? 'active-income' : (isInvest ? 'active-investment' : 'active-expense'));
+
+          document.getElementById('subNameLabel').textContent = isIncome ? '収入源 / 名称' : (isInvest ? '銘柄 / ファンド名' : 'サービス名');
+          document.getElementById('subName').placeholder = isIncome ? '例: 〇〇株式会社 給与, 副業報酬' : (isInvest ? '例: オルカン積立, S&P500' : '例: Netflix, Spotify, iCloud+');
+          document.getElementById('subDayLabel').textContent = isIncome ? '毎月の入金日（1〜31日）' : (isInvest ? '毎月の積立日（1〜31日）' : '毎月の更新日（1〜31日）');
+          document.getElementById('subAmountLabel').textContent = isIncome ? '月額収入（円）' : (isInvest ? '月額積立額（円）' : '月額（円）');
+          document.getElementById('subPaymentLabel').textContent = isIncome ? '入金先（任意）' : (isInvest ? '証券口座 / 決済方法（任意）' : '支払い手段（任意）');
+          document.getElementById('subPayment').placeholder = isIncome ? '例: 銀行振込, 楽天銀行' : (isInvest ? '例: SBI証券, クレカ' : '例: クレカ, PayPay');
+
+          const saveBtn = document.getElementById('saveSubBtn');
+          saveBtn.textContent = isIncome ? '定期収入を追加' : (isInvest ? '積立投資を追加' : 'サブスクを追加');
+          saveBtn.style.background = isIncome ? 'var(--success)' : (isInvest ? '#4f46e5' : '');
+          renderSubCategorySelect();
+        });
+      });
+
+      document.getElementById('subForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('saveSubBtn');
+        btn.disabled = true;
+        try {
+          await callGas('saveSubscription', {
+            type: state.subType,
+            service_name: document.getElementById('subName').value.trim(),
+            billing_day: Number(document.getElementById('subBillingDay').value) || 1,
+            amount: Number(document.getElementById('subAmount').value) || 0,
+            category: document.getElementById('subCategory').value,
+            payment_method: document.getElementById('subPayment').value.trim(),
+            is_active: true
+          });
+          showToast(state.subType === 'income' ? '定期収入を登録しました' : (state.subType === 'investment' ? '積立投資を登録しました' : 'サブスクを登録しました'), 'success');
+          document.getElementById('subName').value = '';
+          document.getElementById('subAmount').value = '';
+          document.getElementById('subPayment').value = '';
+          loadDashboardData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    function renderSubscriptions() {
+      const list = document.getElementById('subsList');
+      const totalEl = document.getElementById('subsTotalMonthly');
+      if (!list) return;
+      list.innerHTML = '';
+
+      const activeExpense = state.subscriptions
+        .filter(s => s.is_active && s.type !== 'income' && s.type !== 'investment')
+        .reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+      const activeIncome = state.subscriptions
+        .filter(s => s.is_active && s.type === 'income')
+        .reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+      const activeInvest = state.subscriptions
+        .filter(s => s.is_active && s.type === 'investment')
+        .reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+      totalEl.innerHTML = `<span style="color:var(--accent);">支出: ¥${activeExpense.toLocaleString()}</span> / <span style="color:var(--success);">収入: ¥${activeIncome.toLocaleString()}</span> / <span style="color:#4f46e5;">投資: ¥${activeInvest.toLocaleString()}</span>`;
+
+      if (state.subscriptions.length === 0) {
+        list.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">登録されている定期収支・サブスクはありません</div>';
+        return;
+      }
+
+      state.subscriptions.forEach(sub => {
+        const isIncome = sub.type === 'income';
+        const isInvest = sub.type === 'investment';
+        const card = document.createElement('div');
+        card.className = 'tx-card';
+        card.style.cursor = 'default';
+        card.style.opacity = sub.is_active ? '1' : '0.55';
+        const pm = sub.payment_method && sub.payment_method !== '未設定' ? sub.payment_method : '—';
+        const daySuffix = isIncome ? '入金' : (isInvest ? '積立' : '更新');
+        const amtPrefix = isIncome ? '+' : (isInvest ? '投資 ' : '');
+        const amtStyle = isIncome ? 'color:var(--success);' : (isInvest ? 'color:#4f46e5;' : '');
+        card.innerHTML = `
+          <div class="tx-card-left">
+            <div class="tx-card-title">${escapeHtml(sub.service_name)}</div>
+            <div class="tx-card-meta">
+              <span>毎月${sub.billing_day}日${daySuffix}</span>
+              <span class="badge">${escapeHtml(sub.category)}</span>
+              ${pm !== '—' ? `<span class="badge">${escapeHtml(pm)}</span>` : ''}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+            <span class="tx-card-amount" style="${amtStyle}">${amtPrefix}¥${sub.amount.toLocaleString()}</span>
+            <button type="button" class="btn btn-secondary btn-icon toggle-sub-btn">${sub.is_active ? '停止' : '再開'}</button>
+            <button type="button" class="btn btn-danger btn-icon del-sub-btn">削除</button>
+          </div>
+        `;
+
+        card.querySelector('.toggle-sub-btn').addEventListener('click', async () => {
+          try {
+            await callGas('saveSubscription', { ...sub, is_active: !sub.is_active });
+            showToast(sub.is_active ? 'サブスクを停止しました' : 'サブスクを再開しました', 'success');
+            loadDashboardData();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+
+        card.querySelector('.del-sub-btn').addEventListener('click', async () => {
+          if (!confirm(`${sub.service_name} を削除しますか？`)) return;
+          try {
+            await callGas('deleteSubscription', { id: sub.id });
+            showToast('サブスクを削除しました', 'success');
+            loadDashboardData();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+
+        list.appendChild(card);
       });
     }
 
